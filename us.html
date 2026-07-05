@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Penilaian Harian Multi-Slot Fix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+
+    <nav class="bg-blue-600 text-white p-4 shadow-md relative z-30">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wide">📝 Penilaian Harian</h1>
+            <div class="flex space-x-2">
+                <button onclick="gantiRole('siswa')" id="btn-siswa" class="px-4 py-2 rounded bg-blue-800 font-semibold transition">Mode Siswa</button>
+                <button onclick="verifikasiAksesGuru()" id="btn-guru" class="px-4 py-2 rounded hover:bg-blue-700 font-semibold transition">Mode Guru/Admin</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto my-8 p-4 max-w-6xl relative z-10">
+        
+        <div id="panel-siswa" class="block">
+            <div id="welcome-siswa" class="bg-white p-8 rounded-lg shadow-md text-center">
+                <h2 class="text-2xl font-bold mb-2 text-gray-800">Selamat Datang di Menu Ujian</h2>
+                <p class="text-sm text-gray-500 mb-6">Silahkan pilih paket ujian aktif yang ditugaskan oleh Guru</p>
+                <div id="daftar-ujian-aktif-siswa" class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto text-left"></div>
+            </div>
+
+            <div id="area-soal" class="hidden bg-white p-6 rounded-lg shadow-md mt-4">
+                <div class="border-b pb-4 mb-4 flex justify-between items-center bg-blue-50 p-3 rounded">
+                    <div>
+                        <p class="text-sm text-gray-600">Paket: <span id="disp-paket" class="font-bold text-blue-700"></span></p>
+                        <p class="text-sm text-gray-600">Siswa: <span id="disp-nama" class="font-bold text-blue-700"></span> (<span id="disp-kelas"></span> / Absen: <span id="disp-absen"></span>)</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="bg-blue-600 text-white px-3 py-1 rounded-full text-sm font-semibold">Soal <span id="current-question-num">1</span>/<span id="total-questions-num">0</span></span>
+                    </div>
+                </div>
+                <div id="konten-soal" class="mb-6"></div>
+                <div class="flex justify-between">
+                    <button id="btn-prev" onclick="navigasiSoal(-1)" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded hidden">Sebelumnya</button>
+                    <button id="btn-next" onclick="navigasiSoal(1)" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded ml-auto">Selanjutnya</button>
+                    <button id="btn-submit-ujian" onclick="selesaiUjian()" class="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded font-bold ml-auto hidden">Kirim Jawaban</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="panel-guru" class="hidden space-y-6">
+            
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h3 class="font-bold text-gray-800 text-lg mb-4 border-b pb-2">🗄️ Manajemen 5 Tempat/Slot Ujian (Maks 50 Soal per Slot)</h3>
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-3 mb-6" id="container-tab-slot"></div>
+
+                <div class="bg-amber-50 border border-amber-200 p-4 rounded-lg flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div>
+                        <h4 class="font-bold text-amber-900 text-md">⚙️ Kontrol Distribusi: <span id="text-slot-aktif" class="text-blue-700">Tempat Soal 1</span></h4>
+                        <p class="text-xs text-amber-700">Atur PIN khusus, share, atau kunci untuk tempat soal ini secara mandiri.</p>
+                    </div>
+                    <div class="flex items-center space-x-2 w-full md:w-auto">
+                        <div class="w-28">
+                            <input type="text" id="input-pin-slot" class="w-full p-2 border border-amber-300 rounded text-center font-bold tracking-widest text-sm" placeholder="PIN">
+                        </div>
+                        <button onclick="aksiShareSlot()" class="bg-green-600 hover:bg-green-700 text-white font-bold px-3 py-2 rounded text-xs transition whitespace-nowrap">🚀 Share</button>
+                        <button onclick="aksiKunciSlot()" class="bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-2 rounded text-xs transition whitespace-nowrap">🔒 Kunci</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-1 bg-white p-6 rounded-lg shadow-md h-fit">
+                    <div class="flex justify-between items-center border-b pb-2 mb-4">
+                        <h2 id="judul-form-soal" class="text-md font-bold text-gray-800">➕ Tambah Soal (<span id="slot-form-name">Slot 1</span>)</h2>
+                        <span id="label-counter-limit" class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">0/50</span>
+                    </div>
+                    <form id="form-input-soal" onsubmit="prosesSimpanSoal(event)" class="space-y-4">
+                        <input type="hidden" id="edit-index" value="-1">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600">Pertanyaan:</label>
+                            <textarea id="input-pertanyaan" required class="w-full p-2 border text-sm rounded focus:outline-blue-500" rows="3"></textarea>
+                        </div>
+                        <div class="space-y-2">
+                            <input type="text" id="input-a" placeholder="Pilihan A" required class="w-full p-2 text-sm border rounded">
+                            <input type="text" id="input-b" placeholder="Pilihan B" required class="w-full p-2 text-sm border rounded">
+                            <input type="text" id="input-c" placeholder="Pilihan C" required class="w-full p-2 text-sm border rounded">
+                            <input type="text" id="input-d" placeholder="Pilihan D" required class="w-full p-2 text-sm border rounded">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-600">Kunci Jawaban:</label>
+                            <select id="input-kunci" class="w-full p-2 border text-sm rounded bg-white">
+                                <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
+                            </select>
+                        </div>
+                        <div class="flex space-x-1 pt-2">
+                            <button type="button" id="btn-batal-edit" onclick="resetFormSoal()" class="hidden w-1/3 bg-gray-500 text-white text-xs py-2 rounded">Batal</button>
+                            <button type="submit" id="btn-submit-soal" class="flex-1 bg-blue-600 text-white text-sm font-semibold py-2 rounded shadow">Simpan</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow-md">
+                    <h3 class="font-bold text-gray-800 mb-4 border-b pb-2">📂 Bank Soal Terdaftar di <span id="slot-bank-name" class="text-blue-600">Slot 1</span></h3>
+                    <div id="list-soal-guru" class="space-y-3 max-h-[400px] overflow-y-auto pr-2"></div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-bold mb-4 text-gray-800 border-b pb-2">📊 Rekap Nilai Siswa (Semua Slot)</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-100 border-b-2 text-sm text-gray-700">
+                                <th class="p-3">No</th>
+                                <th class="p-3">Tempat Soal</th>
+                                <th class="p-3">Nama</th>
+                                <th class="p-3">Kelas</th>
+                                <th class="p-3">Absen</th>
+                                <th class="p-3">Skor Benar</th>
+                                <th class="p-3 text-center">Nilai</th>
+                                <th class="p-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabel-rekap-nilai" class="text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-biodata" class="hidden fixed inset-0 w-full h-full flex items-center justify-center z-50">
+        <div onclick="tutupModalBiodata()" class="absolute inset-0 bg-gray-900 opacity-50 cursor-pointer"></div>
+        <div class="bg-white w-11/12 md:max-w-md mx-auto rounded-lg shadow-2xl z-50 p-6 relative">
+            <h3 id="judul-modal-siswa" class="text-xl font-bold text-gray-800 border-b pb-2">Isi Data Diri</h3>
+            <form id="form-biodata" onsubmit="prosesSubmitSiswa(event)" class="space-y-4 mt-4">
+                <input type="hidden" id="edit-rekap-index" value="-1">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Nama Lengkap</label>
+                    <input type="text" id="siswa-nama" required class="w-full p-2 border rounded focus:outline-blue-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Kelas</label>
+                        <input type="text" id="siswa-kelas" required class="w-full p-2 border rounded focus:outline-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Nomor Absen</label>
+                        <input type="number" id="siswa-absen" required class="w-full p-2 border rounded focus:outline-blue-500">
+                    </div>
+                </div>
+                <div id="field-pin-siswa" class="bg-blue-50 p-3 rounded border border-blue-200">
+                    <label class="block font-bold text-blue-800 mb-1 text-sm">🔐 Masukkan PIN Ujian:</label>
+                    <input type="text" id="siswa-pin-input" class="w-full p-2 border border-blue-400 rounded text-center tracking-widest font-bold focus:outline-blue-600">
+                </div>
+                <div class="flex justify-end pt-2 border-t mt-4">
+                    <button type="button" onclick="tutupModalBiodata()" class="px-4 py-2 bg-gray-300 rounded mr-2">Batal</button>
+                    <button type="submit" id="btn-submit-biodata" class="px-4 py-2 bg-blue-600 text-white rounded font-semibold">Mulai</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const PASSWORD_ADMIN = "admin123";
+        const MAX_SOAL = 50;
+
+        // Load Database dari localStorage atau buat data baru kosong jika belum ada
+        let databaseUjian = JSON.parse(localStorage.getItem('databaseUjian')) || {
+            slot1: { nama: "Tempat Soal 1", pin: "1111", isShared: false, bankSoal: [] },
+            slot2: { nama: "Tempat Soal 2", pin: "2222", isShared: false, bankSoal: [] },
+            slot3: { nama: "Tempat Soal 3", pin: "3333", isShared: false, bankSoal: [] },
+            slot4: { nama: "Tempat Soal 4", pin: "4444", isShared: false, bankSoal: [] },
+            slot5: { nama: "Tempat Soal 5", pin: "5555", isShared: false, bankSoal: [] }
+        };
+        let rekapNilai = JSON.parse(localStorage.getItem('rekapNilaiMulti')) || [];
+
+        let slotAktifGuru = "slot1"; 
+        let slotUjianTerpilihSiswa = ""; 
+        let siswaAktif = null;
+        let indexSoalAktif = 0;
+        let jawabanSiswa = [];
+
+        // Menjalankan inisialisasi awal sistem
+        renderTabSlotGuru();
+        selectSlotGuru('slot1');
+        updateTabelRekapGuru();
+        sinkronisasiPanelSiswa();
+
+        function verifikasiAksesGuru() {
+            const inputPass = prompt("Masukkan Password Admin/Guru:");
+            if (inputPass === PASSWORD_ADMIN) { gantiRole('guru'); }
+            else if (inputPass !== null) { alert("Password Salah!"); }
+        }
+
+        function gantiRole(role) {
+            document.getElementById('panel-siswa').classList.toggle('hidden', role !== 'siswa');
+            document.getElementById('panel-guru').classList.toggle('hidden', role !== 'guru');
+            document.getElementById('btn-siswa').className = role === 'siswa' ? "px-4 py-2 rounded bg-blue-800 font-semibold transition" : "px-4 py-2 rounded hover:bg-blue-700 font-semibold transition";
+            document.getElementById('btn-guru').className = role === 'guru' ? "px-4 py-2 rounded bg-blue-800 font-semibold transition" : "px-4 py-2 rounded hover:bg-blue-700 font-semibold transition";
+            if(role === 'siswa') sinkronisasiPanelSiswa();
+        }
+
+        function simpanKeDatabase() {
+            localStorage.setItem('databaseUjian', JSON.stringify(databaseUjian));
+            localStorage.setItem('rekapNilaiMulti', JSON.stringify(rekapNilai));
+        }
+
+        // ================= STRUKTUR MULTI SLOT (GURU) =================
+        function renderTabSlotGuru() {
+            const container = document.getElementById('container-tab-slot');
+            container.innerHTML = Object.keys(databaseUjian).map(key => {
+                const s = databaseUjian[key];
+                const badge = s.isShared ? '🔴 Active' : '🔒 Locked';
+                return `
+                    <button onclick="selectSlotGuru('${key}')" id="tab-${key}" class="p-3 border rounded text-left transition flex flex-col justify-between h-20 bg-gray-50 border-gray-300">
+                        <span class="font-bold text-xs text-gray-800">${s.nama}</span>
+                        <div class="flex justify-between items-center mt-2">
+                            <span class="text-[10px] bg-blue-100 text-blue-700 font-bold px-1.5 py-0.5 rounded">${s.bankSoal.length}/${MAX_SOAL} Soal</span>
+                            <span class="text-[9px] font-semibold">${badge}</span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectSlotGuru(key) {
+            slotAktifGuru = key;
+            Object.keys(databaseUjian).forEach(k => {
+                const tab = document.getElementById(`tab-${k}`);
+                if(k === key) {
+                    tab.className = "p-3 border-2 rounded text-left transition flex flex-col justify-between h-20 bg-blue-50 border-blue-600 shadow-md";
+                } else {
+                    tab.className = "p-3 border rounded text-left transition flex flex-col justify-between h-20 bg-gray-50 border-gray-200 hover:bg-gray-100";
+                }
+            });
+
+            document.getElementById('text-slot-aktif').innerText = databaseUjian[key].nama;
+            document.getElementById('slot-form-name').innerText = databaseUjian[key].nama;
+            document.getElementById('slot-bank-name').innerText = databaseUjian[key].nama;
+            document.getElementById('input-pin-slot').value = databaseUjian[key].pin;
+            document.getElementById('label-counter-limit').innerText = `${databaseUjian[key].bankSoal.length}/${MAX_SOAL}`;
+
+            resetFormSoal();
+            updateBankSoalGuru();
+        }
+
+        function aksiShareSlot() {
+            const pinVal = document.getElementById('input-pin-slot').value.trim();
+            if(!pinVal) return alert("PIN wajib dibuat!");
+            
+            databaseUjian[slotAktifGuru].pin = pinVal;
+            databaseUjian[slotAktifGuru].isShared = true;
+            simpanKeDatabase();
+            renderTabSlotGuru();
+            selectSlotGuru(slotAktifGuru);
+            alert(`Berhasil di-share! ${databaseUjian[slotAktifGuru].nama} sekarang aktif dengan PIN: ${pinVal}`);
+        }
+
+        function aksiKunciSlot() {
+            databaseUjian[slotAktifGuru].isShared = false;
+            simpanKeDatabase();
+            renderTabSlotGuru();
+            selectSlotGuru(slotAktifGuru);
+            alert(`${databaseUjian[slotAktifGuru].nama} berhasil dikunci dari siswa.`);
+        }
+
+        // ================= SEKSI UTAMA: CRUD SOAL TERIKAT SLOT AKTIF =================
+        function prosesSimpanSoal(e) {
+            e.preventDefault();
+            const index = parseInt(document.getElementById('edit-index').value);
+            const slot = databaseUjian[slotAktifGuru]; // Data diambil berdasarkan slot aktif yang dibuka
+
+            if(index === -1 && slot.bankSoal.length >= MAX_SOAL) {
+                alert(`Gagal! Batas maksimal pengisian tempat soal ini adalah ${MAX_SOAL} soal.`);
+                return;
+            }
+
+            const dataSoal = {
+                pertanyaan: document.getElementById('input-pertanyaan').value,
+                a: document.getElementById('input-a').value,
+                b: document.getElementById('input-b').value,
+                c: document.getElementById('input-c').value,
+                d: document.getElementById('input-d').value,
+                kunci: document.getElementById('input-kunci').value
+            };
+
+            if (index === -1) { 
+                // Operasi Tambah Baru ke Slot Ini
+                slot.bankSoal.push(dataSoal); 
+                alert(`Soal berhasil disimpan ke ${slot.nama}!`);
+            } else { 
+                // Operasi Edit/Update pada nomor indeks di Slot Ini
+                slot.bankSoal[index] = dataSoal; 
+                alert(`Soal nomor ${index + 1} di ${slot.nama} berhasil diperbarui!`);
+            }
+            
+            resetFormSoal();
+            simpanKeDatabase();
+            renderTabSlotGuru();
+            selectSlotGuru(slotAktifGuru); // Refresh rendering data bank soal terdaftar
+        }
+
+        function editSoal(index) {
+            // Mengambil spesifik objek soal di dalam paket slot aktif saat ini
+            const s = databaseUjian[slotAktifGuru].bankSoal[index];
+            document.getElementById('edit-index').value = index;
+            document.getElementById('input-pertanyaan').value = s.pertanyaan;
+            document.getElementById('input-a').value = s.a;
+            document.getElementById('input-b').value = s.b;
+            document.getElementById('input-c').value = s.c;
+            document.getElementById('input-d').value = s.d;
+            document.getElementById('input-kunci').value = s.kunci;
+            
+            document.getElementById('judul-form-soal').innerText = `✏️ Edit Soal Nomor ${index + 1}`;
+            document.getElementById('btn-batal-edit').classList.remove('hidden');
+        }
+
+        function hapusSoal(index) {
+            const namaSlot = databaseUjian[slotAktifGuru].nama;
+            if(confirm(`Apakah Anda yakin ingin menghapus soal nomor ${index + 1} dari ${namaSlot}?`)) {
+                // Menghapus item dari array soal milik slot aktif
+                databaseUjian[slotAktifGuru].bankSoal.splice(index, 1);
+                simpanKeDatabase();
+                renderTabSlotGuru();
+                selectSlotGuru(slotAktifGuru);
+            }
+        }
+
+        function resetFormSoal() {
+            document.getElementById('form-input-soal').reset();
+            document.getElementById('edit-index').value = "-1";
+            document.getElementById('judul-form-soal').innerText = "➕ Tambah Soal (" + databaseUjian[slotAktifGuru].nama + ")";
+            document.getElementById('btn-batal-edit').classList.add('hidden');
+        }
+
+        function updateBankSoalGuru() {
+            const container = document.getElementById('list-soal-guru');
+            const list = databaseUjian[slotAktifGuru].bankSoal; // Merender data sesuai dengan array di slot tertekan
+            
+            if(list.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 text-sm italic">Belum ada soal terdaftar di tempat ini. Silahkan tambahkan soal menggunakan form di sebelah kiri.</p>`;
+                return;
+            }
+            
+            container.innerHTML = list.map((s, idx) => `
+                <div class="p-3 border rounded bg-white shadow-sm flex justify-between items-start gap-2">
+                    <div class="text-xs">
+                        <strong class="text-gray-800">${idx+1}. ${s.pertanyaan}</strong>
+                        <div class="grid grid-cols-2 gap-x-2 mt-1 text-gray-500">
+                            <span>A. ${s.a}</span><span>B. ${s.b}</span><span>C. ${s.c}</span><span>D. ${s.d}</span>
+                        </div>
+                        <span class="inline-block mt-1 font-bold text-blue-600 bg-blue-50 px-2 rounded">Kunci: ${s.kunci}</span>
+                    </div>
+                    <div class="flex flex-col space-y-1 shrink-0">
+                        <button onclick="editSoal(${idx})" class="bg-yellow-500 hover:bg-yellow-600 text-white text-[10px] px-2 py-1 rounded transition font-medium">Edit</button>
+                        <button onclick="hapusSoal(${idx})" class="bg-red-500 hover:bg-red-600 text-white text-[10px] px-2 py-1 rounded transition font-medium">Hapus</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ================= RENDERING DATA REKAP (ALL SLOTS) =================
+        function updateTabelRekapGuru() {
+            const tbody = document.getElementById('tabel-rekap-nilai');
+            if(rekapNilai.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-3 text-center text-gray-500 italic">Belum ada data rekap nilai.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = rekapNilai.map((data, index) => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="p-3">${index + 1}</td>
+                    <td class="p-3 font-medium text-blue-700">${data.namaSlot}</td>
+                    <td class="p-3 font-semibold text-gray-800">${data.nama}</td>
+                    <td class="p-3">${data.kelas}</td>
+                    <td class="p-3">${data.absen}</td>
+                    <td class="p-3">${data.benarSalah}</td>
+                    <td class="p-3 font-bold text-center ${data.nilai >= 70 ? 'text-green-600' : 'text-red-600'}">${data.nilai}</td>
+                    <td class="p-3 text-center space-x-1 whitespace-nowrap">
+                        <button onclick="bukaModalBiodata('edit', ${index})" class="bg-yellow-500 hover:bg-yellow-600 text-white text-xs px-2 py-1 rounded">Edit</button>
+                        <button onclick="hapusRekapNilai(${index})" class="bg-red-500 hover:bg-red-600 text-white text-xs px-2 py-1 rounded">Hapus</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function hapusRekapNilai(index) {
+            if(confirm("Hapus data nilai siswa ini dari rekap?")) {
+                rekapNilai.splice(index, 1);
+                simpanKeDatabase();
+                updateTabelRekapGuru();
+            }
+        }
+
+        // ================= TAMPILAN MODE SISWA (REALTIME LINKED) =================
+        function sinkronisasiPanelSiswa() {
+            const container = document.getElementById('daftar-ujian-aktif-siswa');
+            let adaPaketAktif = false;
+
+            let htmlArr = Object.keys(databaseUjian).map(key => {
+                const s = databaseUjian[key];
+                if(s.isShared && s.bankSoal.length > 0) {
+                    adaPaketAktif = true;
+                    return `
+                        <div class="border border-green-200 bg-green-50 p-4 rounded-lg shadow-sm flex justify-between items-center">
+                            <div>
+                                <h4 class="font-bold text-green-900">${s.nama}</h4>
+                                <p class="text-xs text-green-700 font-medium">${s.bankSoal.length} Soal Pilihan Ganda</p>
+                            </div>
+                            <button onclick="pilihUjianSiswa('${key}')" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold py-2 px-4 rounded transition">Mulai</button>
+                        </div>
+                    `;
+                }
+                return '';
+            }).filter(h => h !== '');
+
+            if(!adaPaketAktif) {
+                container.className = "block text-center";
+                container.innerHTML = `<p class="text-red-500 font-semibold bg-red-50 p-4 rounded border border-red-200 inline-block">🔒 Saat ini belum ada paket penilaian harian yang di-share oleh Guru.</p>`;
+            } else {
+                container.className = "grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl mx-auto text-left";
+                container.innerHTML = htmlArr.join('');
+            }
+        }
+
+        function pilihUjianSiswa(key) {
+            slotUjianTerpilihSiswa = key;
+            bukaModalBiodata('mulai');
+        }
+
+        // ================= MODAL BIODATA SISWA/GURU ACTION =================
+        function bukaModalBiodata(mode, index = -1) {
+            document.getElementById('modal-biodata').classList.remove('hidden');
+            const fieldPin = document.getElementById('field-pin-siswa');
+            
+            if (mode === 'mulai') {
+                document.getElementById('judul-modal-siswa').innerText = "Isi Data Diri - " + databaseUjian[slotUjianTerpilihSiswa].nama;
+                document.getElementById('btn-submit-biodata').innerText = "Konfirmasi & Mulai";
+                document.getElementById('edit-rekap-index').value = "-1";
+                fieldPin.classList.remove('hidden');
+                document.getElementById('siswa-pin-input').required = true;
+            } else if (mode === 'edit') {
+                const r = rekapNilai[index];
+                document.getElementById('judul-modal-siswa').innerText = "✏️ Edit Identitas Siswa";
+                document.getElementById('btn-submit-biodata').innerText = "Simpan Perubahan";
+                document.getElementById('edit-rekap-index').value = index;
+                fieldPin.classList.add('hidden');
+                document.getElementById('siswa-pin-input').required = false;
+
+                document.getElementById('siswa-nama').value = r.nama;
+                document.getElementById('siswa-kelas').value = r.kelas;
+                document.getElementById('siswa-absen').value = r.absen;
+            }
+        }
+
+        function tutupModalBiodata() {
+            document.getElementById('modal-biodata').classList.add('hidden');
+            document.getElementById('form-biodata').reset();
+        }
+
+        function prosesSubmitSiswa(e) {
+            e.preventDefault();
+            const editIndex = parseInt(document.getElementById('edit-rekap-index').value);
+
+            if(editIndex !== -1) {
+                rekapNilai[editIndex].nama = document.getElementById('siswa-nama').value;
+                rekapNilai[editIndex].kelas = document.getElementById('siswa-kelas').value;
+                rekapNilai[editIndex].absen = document.getElementById('siswa-absen').value;
+                simpanKeDatabase();
+                updateTabelRekapGuru();
+                tutupModalBiodata();
+                alert("Identitas siswa berhasil diubah.");
+                return;
+            }
+
+            const targetSlot = databaseUjian[slotUjianTerpilihSiswa];
+            const pinSiswa = document.getElementById('siswa-pin-input').value.trim();
+
+            if (pinSiswa !== targetSlot.pin) {
+                alert("❌ PIN Ujian Salah! Gagal masuk ke lembar soal.");
+                return;
+            }
+
+            siswaAktif = {
+                nama: document.getElementById('siswa-nama').value,
+                kelas: document.getElementById('siswa-kelas').value,
+                absen: document.getElementById('siswa-absen').value,
+                slotKey: slotUjianTerpilihSiswa,
+                namaSlot: targetSlot.nama
+            };
+
+            document.getElementById('disp-paket').innerText = siswaAktif.namaSlot;
+            document.getElementById('disp-nama').innerText = siswaAktif.nama;
+            document.getElementById('disp-kelas').innerText = siswaAktif.kelas;
+            document.getElementById('disp-absen').innerText = siswaAktif.absen;
+
+            jawabanSiswa = new Array(targetSlot.bankSoal.length).fill(null);
+            indexSoalAktif = 0;
+
+            tutupModalBiodata();
+            document.getElementById('welcome-siswa').classList.add('hidden');
+            document.getElementById('area-soal').classList.remove('hidden');
+            tampilkanSoalAktif();
+        }
+
+        // ================= SOAL RUNNER =================
+        function tampilkanSoalAktif() {
+            const listSoal = databaseUjian[siswaAktif.slotKey].bankSoal;
+            document.getElementById('current-question-num').innerText = indexSoalAktif + 1;
+            document.getElementById('total-questions-num').innerText = listSoal.length;
+
+            const soal = listSoal[indexSoalAktif];
+            const kontenDiv = document.getElementById('konten-soal');
+            
+            kontenDiv.innerHTML = `
+                <p class="text-lg font-medium text-gray-800 mb-4">${indexSoalAktif + 1}. ${soal.pertanyaan}</p>
+                <div class="space-y-2">
+                    ${['A', 'B', 'C', 'D'].map(opsi => {
+                        const teksOpsi = soal[opsi.toLowerCase()];
+                        const isChecked = jawabanSiswa[indexSoalAktif] === opsi ? 'checked' : '';
+                        return `
+                            <label class="flex items-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition">
+                                <input type="radio" name="opsi-soal" value="${opsi}" ${isChecked} onchange="pilihJawaban('${opsi}')" class="h-4 w-4 text-blue-600">
+                                <span class="ml-3 text-gray-700"><strong>${opsi}.</strong> ${teksOpsi}</span>
+                            </label>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            document.getElementById('btn-prev').classList.toggle('hidden', indexSoalAktif === 0);
+            if(indexSoalAktif === listSoal.length - 1) {
+                document.getElementById('btn-next').classList.add('hidden');
+                document.getElementById('btn-submit-ujian').classList.remove('hidden');
+            } else {
+                document.getElementById('btn-next').classList.remove('hidden');
+                document.getElementById('btn-submit-ujian').classList.add('hidden');
+            }
+        }
+
+        function pilihJawaban(opsi) { jawabanSiswa[indexSoalAktif] = opsi; }
+        function navigasiSoal(arah) { indexSoalAktif += arah; tampilkanSoalAktif(); }
+
+        function selesaiUjian() {
+            const listSoal = databaseUjian[siswaAktif.slotKey].bankSoal;
+            const belumDijawab = jawabanSiswa.filter(j => j === null).length;
+            if(belumDijawab > 0 && !confirm(`Ada ${belumDijawab} soal belum dijawab. Tetap kirim?`)) return;
+            if(belumDijawab === 0 && !confirm('Apakah Anda yakin ingin menyelesaikan ujian?')) return;
+
+            let benar = 0;
+            listSoal.forEach((soal, index) => { if(jawabanSiswa[index] === soal.kunci) benar++; });
+            const nilai = Math.round((benar / listSoal.length) * 100);
+
+            rekapNilai.push({
+                namaSlot: siswaAktif.namaSlot,
+                nama: siswaAktif.nama,
+                kelas: siswaAktif.kelas,
+                absen: siswaAktif.absen,
+                benarSalah: `${benar} / ${listSoal.length}`,
+                nilai: nilai
+            });
+
+            simpanKeDatabase();
+            alert(`Ujian selesai! Nilai Anda telah direkap.`);
+            document.getElementById('area-soal').classList.add('hidden');
+            document.getElementById('welcome-siswa').classList.remove('hidden');
+            siswaAktif = null;
+            updateTabelRekapGuru();
+            sinkronisasiPanelSiswa();
+        }
+    </script>
+</body>
+</html>
